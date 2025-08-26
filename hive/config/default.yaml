@@ -1,0 +1,55 @@
+env:
+  base_ruleset: "hive_base"
+
+mcts:
+  sims: 400
+  c_puct: 1.5
+  root_dirichlet_alpha: 0.3
+  root_dirichlet_eps: 0.25
+  temp_moves: 20
+
+model:
+  hidden_dim: 192
+  gnn_layers: 5
+  node_dim: 24
+  edge_dim: 26
+  global_dim: 17
+
+train:
+  batch_size: 128
+  weight_decay: 1e-4
+  lr: 3e-4
+  ema: true
+  buffer_size: 300000
+  max_steps: 100000
+  eval_interval: 1000
+  save_interval: 5000
+  ckpt_dir: "checkpoints"
+  
+  # Loss weights
+  value_loss_weight: 1.0
+  policy_loss_weight: 1.0
+  regularization_weight: 1e-4
+
+selfplay:
+  games: 200
+  per_move_time_ms: null
+  resign_threshold: -0.9
+  resign_moves: 5
+  max_moves: 200
+  output_dir: "selfplay_data"
+  save_format: "json"  # or "msgpack"
+
+logging:
+  tensorboard: true
+  log_interval: 100
+  
+# Data augmentation
+augmentation:
+  enabled: true
+  aug_prob: 0.8
+  
+# Evaluation 
+evaluation:
+  games: 200
+  sims: 400
