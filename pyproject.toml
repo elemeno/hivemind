@@ -1,0 +1,52 @@
+[tool.poetry]
+name = "hivemind"
+version = "0.1.0"
+description = "AlphaZero-style Hive AI with graph representation and MCTS"
+authors = ["HiveMind Team"]
+readme = "README.md"
+python = "^3.11"
+
+[tool.poetry.dependencies]
+python = "^3.11"
+torch = "^2.0.0"
+torch-geometric = "^2.4.0"
+typer = {extras = ["all"], version = "^0.9.0"}
+omegaconf = "^2.3.0"
+pytest = "^7.4.0"
+hypothesis = "^6.88.0"
+tensorboard = "^2.15.0"
+pyyaml = "^6.0.1"
+numpy = "^1.24.0"
+msgpack = "^1.0.7"
+pyarrow = "^14.0.0"
+matplotlib = "^3.8.0"
+networkx = "^3.2.0"
+tqdm = "^4.66.0"
+
+[tool.poetry.group.dev.dependencies]
+ruff = "^0.1.0"
+black = "^23.0.0"
+ipython = "^8.17.0"
+jupyter = "^1.0.0"
+
+[tool.poetry.scripts]
+hive = "hive.cli:app"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+select = ["E", "F", "I"]
+line-length = 100
+target-version = "py311"
+
+[tool.black]
+line-length = 100
+target-version = ['py311']
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+python_classes = "Test*"
+python_functions = "test_*"
