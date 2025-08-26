@@ -1,6 +1,6 @@
 """Zobrist hashing for game states."""
 import random
-from typing import Dict, Tuple
+from typing import Dict, Tuple, Optional
 from hive.types import GameState, Color, Piece, Hex, Bug
 
 # Initialize Zobrist random numbers
