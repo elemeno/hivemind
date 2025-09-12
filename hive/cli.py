@@ -84,6 +84,37 @@ def train(
         raise typer.Exit(1)
 
 @app.command()
+def autotrain(
+    iterations: int = typer.Option(100, help="Maximum training iterations"),
+    bootstrap: int = typer.Option(5, help="Bootstrap iterations with resignation disabled"),
+    games: int = typer.Option(200, help="Games per iteration"),
+    sims: int = typer.Option(400, help="MCTS simulations per move"),
+    training_steps: int = typer.Option(2000, help="Training steps per iteration"),
+    eval_interval: int = typer.Option(5, help="Evaluate every N iterations"),
+    workers: int = typer.Option(8, help="Parallel workers for selfplay"),
+    fast: bool = typer.Option(True, help="Use M4 Max optimizations"),
+):
+    """Run autonomous AlphaZero training pipeline."""
+    typer.echo("🤖 Starting Autonomous AlphaZero Training Pipeline")
+    
+    from hive.train.autonomous import run_autonomous_training
+    
+    try:
+        run_autonomous_training(
+            max_iterations=iterations,
+            bootstrap_iterations=bootstrap,
+            games_per_iteration=games,
+            mcts_sims=sims,
+            training_steps=training_steps,
+            eval_interval=eval_interval,
+            workers=workers,
+            use_m4_optimizations=fast
+        )
+    except Exception as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(1)
+
+@app.command()
 def eval(
     games: int = typer.Option(200, help="Number of evaluation games"),
     model_a: str = typer.Option("checkpoints/best.pt", help="Path to first model"),
@@ -93,8 +124,25 @@ def eval(
     """Evaluate two models against each other."""
     typer.echo(f"Evaluating {model_a} vs {model_b} over {games} games...")
     
-    # TODO: Implement evaluation
-    typer.echo("Evaluation not yet implemented!")
+    from hive.train.evaluator import evaluate_models
+    
+    try:
+        results = evaluate_models(
+            model_a_path=model_a,
+            model_b_path=model_b,
+            games=games,
+            sims=sims
+        )
+        
+        # Show detailed results
+        typer.echo(f"\n📊 Final Results:")
+        typer.echo(f"Model A ({Path(model_a).name}): {results['model_a_wins']} wins ({results['win_rate']:.1%})")
+        typer.echo(f"Model B ({Path(model_b).name}): {results['model_b_wins']} wins ({results['model_b_wins']/results['total_games']:.1%})")
+        typer.echo(f"Draws: {results['draws']} ({results['draws']/results['total_games']:.1%})")
+        
+    except Exception as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(1)
     
 @app.command()
 def play(

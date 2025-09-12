@@ -216,7 +216,7 @@ class SelfPlayWorker:
                 "B": state.black_queen_placed
             },
             legal_moves=moves_list,
-            pi=action_probs.tolist(),
+            pi=action_probs.tolist() if action_probs.dim() > 0 else [action_probs.item()],
             z=outcome  # Will be filled later
         ).__dict__
     

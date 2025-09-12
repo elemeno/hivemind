@@ -12,7 +12,7 @@ import numpy as np
 
 from hive.types import GameState
 from hive.mcts.mcts import run_mcts, MCTSConfig
-from hive.nn.fast_model import FastHiveNet, create_fast_model
+from hive.nn.model import HiveNet, create_model
 from hive.train.selfplay import GameRecord, PositionRecord, SelfPlayConfig
 from hive.utils import get_device, enable_fast_inference
 
@@ -23,18 +23,32 @@ def worker_init(model_path: str, config: dict):
     # Each worker gets its own model instance
     checkpoint = torch.load(model_path, map_location='cpu')
     
-    # Use fast model for workers
-    from hive.nn.fast_model import create_fast_model
-    worker_model = create_fast_model(config.get('model', {}))
+    # Determine which model to use based on checkpoint
+    if 'config' in checkpoint:
+        model_config = checkpoint['config']
+    else:
+        # Default config
+        model_config = {
+            'node_dim': 24,
+            'hidden_dim': 192,
+            'gnn_layers': 5,
+            'edge_dim': 26,
+            'global_dim': 17
+        }
+    
+    # Use standard model for compatibility
+    from hive.nn.model import create_model
+    worker_model = create_model(model_config)
     
     if 'model_state_dict' in checkpoint:
-        # Map weights to fast model (may need adjustment)
+        # Load weights
         try:
             from hive.utils import fix_compiled_state_dict
             state_dict = fix_compiled_state_dict(checkpoint['model_state_dict'])
-            worker_model.load_state_dict(state_dict, strict=False)
-        except:
-            pass  # Use random weights if loading fails
+            worker_model.load_state_dict(state_dict)
+        except Exception as e:
+            print(f"Warning: Could not load model weights: {e}")
+            # Model will use random initialization
     
     # Set up device
     worker_device = get_device()
@@ -52,58 +66,74 @@ def worker_init(model_path: str, config: dict):
         add_noise=True
     )
 
-def generate_game_worker(game_id: int, max_moves: int = 200) -> Dict:
+def generate_game_worker(game_id: int, max_moves: int = 200) -> Optional[Dict]:
     """Generate a single game in worker process."""
-    global worker_model, worker_mcts_config
-    
-    state = GameState.initial()
-    positions = []
-    move_count = 0
-    
-    while move_count < max_moves:
-        # Generate legal moves
-        from hive.rules.movegen import generate_moves
-        legal_moves = generate_moves(state)
+    try:
+        global worker_model, worker_mcts_config
         
-        if not legal_moves:
-            break
+        state = GameState.initial()
+        positions = []
+        move_count = 0
         
-        # Run MCTS
-        best_move, action_probs, root = run_mcts(
-            worker_model, state, worker_mcts_config
-        )
+        while move_count < max_moves:
+            # Generate legal moves
+            from hive.rules.movegen import generate_moves
+            legal_moves = generate_moves(state)
+            
+            if not legal_moves:
+                break
+            
+            # Run MCTS
+            best_move, action_probs, root = run_mcts(
+                worker_model, state, worker_mcts_config
+            )
+            
+            # Record position (simplified)
+            # Ensure action_probs is a proper tensor with the right shape
+            if action_probs is not None:
+                if action_probs.dim() == 0:
+                    # Handle scalar case
+                    pi_list = [action_probs.item()]
+                else:
+                    pi_list = action_probs.tolist()
+            else:
+                pi_list = [1.0]  # Fallback
+                
+            position_data = {
+                "ply": state.ply,
+                "to_move": state.to_move.value,
+                "pi": pi_list,
+                "z": 0  # Will be filled with game outcome
+            }
+            positions.append(position_data)
+            
+            # Apply move
+            from hive.mcts.mcts import apply_move
+            state = apply_move(state, best_move)
+            move_count += 1
+            
+            # Early termination on low value
+            if root and hasattr(root, 'nn_value') and root.nn_value < worker_mcts_config.resign_threshold:
+                break
         
-        # Record position (simplified)
-        position_data = {
-            "ply": state.ply,
-            "to_move": state.to_move.value,
-            "pi": action_probs.tolist(),
-            "z": 0  # Will be filled with game outcome
+        # Determine outcome (simplified)
+        outcome = 0  # Draw by default
+        
+        # Fill in outcomes
+        for pos in positions:
+            pos['z'] = outcome if pos['to_move'] == 0 else -outcome
+        
+        return {
+            "game_id": game_id,
+            "positions": positions,
+            "outcome": outcome,
+            "length": len(positions) if isinstance(positions, list) else 0
         }
-        positions.append(position_data)
-        
-        # Apply move
-        from hive.mcts.mcts import apply_move
-        state = apply_move(state, best_move)
-        move_count += 1
-        
-        # Early termination on low value
-        if root.nn_value and root.nn_value < worker_mcts_config.resign_threshold:
-            break
     
-    # Determine outcome (simplified)
-    outcome = 0  # Draw by default
-    
-    # Fill in outcomes
-    for pos in positions:
-        pos['z'] = outcome if pos['to_move'] == 0 else -outcome
-    
-    return {
-        "game_id": game_id,
-        "positions": positions,
-        "outcome": outcome,
-        "length": len(positions)
-    }
+    except Exception as e:
+        # Return None on error, which will be filtered out
+        print(f"Error in worker {game_id}: {e}")
+        return None
 
 class ParallelSelfPlayGenerator:
     """Parallel self-play using multiprocessing."""
@@ -126,11 +156,11 @@ class ParallelSelfPlayGenerator:
         # Configuration for workers
         worker_config = {
             'model': {
-                'node_dim': 16,
-                'hidden_dim': 128,
-                'gnn_layers': 3,
-                'edge_dim': 20,
-                'global_dim': 12
+                'node_dim': 24,
+                'hidden_dim': 192,
+                'gnn_layers': 5,
+                'edge_dim': 26,
+                'global_dim': 17
             },
             'mcts_sims': self.config.mcts_sims,
             'temp_moves': self.config.temp_moves,
@@ -159,7 +189,11 @@ class ParallelSelfPlayGenerator:
                 game_ids,
                 chunksize=chunk_size
             )):
-                results.append(result)
+                if result is not None:
+                    results.append(result)
+                    
+                    # Save incrementally
+                    self._save_game_result(result, i)
                 
                 # Progress update
                 if (i + 1) % 10 == 0:
@@ -167,9 +201,6 @@ class ParallelSelfPlayGenerator:
                     rate = (i + 1) / elapsed
                     print(f"Generated {i + 1}/{self.config.games} games "
                           f"({rate:.1f} games/sec)")
-                
-                # Save incrementally
-                self._save_game_result(result, i)
         
         # Convert to GameRecord format
         games = []

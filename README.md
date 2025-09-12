@@ -17,18 +17,30 @@ poetry install
 
 ## Quick Start
 
+### Autonomous Training (Recommended)
+```bash
+# Run complete autonomous AlphaZero training
+poetry run python -m hive.cli autotrain
+
+# Or with custom parameters
+poetry run python -m hive.cli autotrain --iterations 50 --games 100 --workers 4
+```
+
+📖 **[See AUTONOMOUS_TRAINING.md for detailed documentation](AUTONOMOUS_TRAINING.md)**
+
+### Manual Training Steps
 ```bash
 # Run diagnostic tests
-hive doctor
+poetry run python -m hive.cli doctor
 
 # Generate self-play games
-hive selfplay --games 200 --sims 400
+poetry run python -m hive.cli selfplay --games 200 --sims 400
 
 # Train the model
-hive train --steps 10000
+poetry run python -m hive.cli train selfplay_data --steps 10000
 
 # Evaluate two checkpoints
-hive eval --games 200 --a path/to/a.pt --b path/to/b.pt
+poetry run python -m hive.cli eval --games 100
 ```
 
 ## Project Structure
