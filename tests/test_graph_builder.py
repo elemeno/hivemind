@@ -125,7 +125,7 @@ def test_edge_features():
     
     assert len(features) == 26
     assert features[0] == 1.0  # PLACE kind
-    assert features[22] == 1.0  # Bench flag
+    assert features[18] == 1.0  # Bench flag
 
 def test_build_graph_initial():
     """Test graph building from initial state."""

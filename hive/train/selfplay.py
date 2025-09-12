@@ -17,7 +17,7 @@ from hive.mcts.mcts import run_mcts, MCTSConfig
 from hive.nn.model import HiveNet
 from hive.rules.hashing import hash_state
 from hive.rules.movegen import generate_moves
-from hive.rules.board import get_occupied_hexes
+from hive.rules.board import get_occupied_hexes, check_win_condition
 
 @dataclass
 class SelfPlayConfig:
@@ -26,10 +26,11 @@ class SelfPlayConfig:
     max_moves: int = 200
     mcts_sims: int = 400
     temp_moves: int = 20
-    resign_threshold: float = -0.9
-    resign_moves: int = 5
+    resign_threshold: float = -0.95
+    resign_moves: int = 10
     output_dir: str = "selfplay_data"
     save_format: str = "json"  # "json" or "msgpack"
+    disable_resignation: bool = False  # Disable resignation during bootstrap training
     
     # Parallel processing
     num_workers: int = 1
@@ -81,6 +82,28 @@ class SelfPlayWorker:
         consecutive_low_values = {Color.WHITE: 0, Color.BLACK: 0}
         
         while move_count < self.config.max_moves:
+            # Check for immediate win condition
+            winner = check_win_condition(state.board)
+            if winner is not None:
+                # Game ended by queen being surrounded
+                outcome = 1 if winner == Color.WHITE else -1
+                # Fill in outcomes for all positions
+                for i, pos_data in enumerate(positions):
+                    pos_record = PositionRecord(**pos_data)
+                    if pos_record.to_move == 0:  # White
+                        pos_record.z = outcome
+                    else:  # Black
+                        pos_record.z = -outcome
+                    positions[i] = asdict(pos_record)
+                
+                return GameRecord(
+                    positions=positions,
+                    outcome=outcome,
+                    length=len(positions),
+                    white_resigned=False,
+                    black_resigned=False
+                )
+            
             # Check for game end conditions
             legal_moves = generate_moves(state)
             if not legal_moves:
@@ -92,25 +115,26 @@ class SelfPlayWorker:
                 self.model, state, self.mcts_config
             )
             
-            # Check for resignation
-            should_resign = root.nn_value < self.config.resign_threshold
-            if should_resign:
-                consecutive_low_values[state.to_move] += 1
-                if consecutive_low_values[state.to_move] >= self.config.resign_moves:
-                    # Player resigns
-                    outcome = -1 if state.to_move == Color.WHITE else 1
-                    white_resigned = state.to_move == Color.WHITE
-                    black_resigned = state.to_move == Color.BLACK
-                    
-                    return GameRecord(
-                        positions=positions,
-                        outcome=outcome,
-                        length=len(positions),
-                        white_resigned=white_resigned,
-                        black_resigned=black_resigned
-                    )
-            else:
-                consecutive_low_values[state.to_move] = 0
+            # Check for resignation (only if not disabled)
+            if not self.config.disable_resignation:
+                should_resign = root.nn_value < self.config.resign_threshold
+                if should_resign:
+                    consecutive_low_values[state.to_move] += 1
+                    if consecutive_low_values[state.to_move] >= self.config.resign_moves:
+                        # Player resigns
+                        outcome = -1 if state.to_move == Color.WHITE else 1
+                        white_resigned = state.to_move == Color.WHITE
+                        black_resigned = state.to_move == Color.BLACK
+                        
+                        return GameRecord(
+                            positions=positions,
+                            outcome=outcome,
+                            length=len(positions),
+                            white_resigned=white_resigned,
+                            black_resigned=black_resigned
+                        )
+                else:
+                    consecutive_low_values[state.to_move] = 0
             
             # Record position
             position_record = self._create_position_record(
@@ -202,10 +226,15 @@ class SelfPlayWorker:
         return apply_move(state, move)
     
     def _determine_outcome(self, state: GameState) -> int:
-        """Determine game outcome (placeholder implementation)."""
-        # TODO: Implement proper win/loss detection
-        # For now, return draw for natural game end
-        return 0
+        """Determine game outcome based on win conditions."""
+        winner = check_win_condition(state.board)
+        
+        if winner is None:
+            return 0  # Draw or no winner yet
+        elif winner == Color.WHITE:
+            return 1  # White wins
+        else:  # winner == Color.BLACK
+            return -1  # Black wins
 
 class SelfPlayGenerator:
     """Main self-play data generator."""
@@ -324,8 +353,32 @@ def create_selfplay_config(**kwargs) -> SelfPlayConfig:
 
 def run_selfplay(model_path: str, output_dir: str, games: int = 200, **kwargs):
     """Run self-play generation from model checkpoint."""
-    # Load model
-    model = torch.load(model_path, map_location='cpu')
+    # Load model checkpoint
+    checkpoint = torch.load(model_path, map_location='cpu')
+    
+    # Create model from checkpoint
+    from hive.nn.model import create_model
+    
+    if 'config' in checkpoint:
+        model_config = checkpoint['config']
+    else:
+        # Default config if not in checkpoint
+        model_config = {
+            'node_dim': 24,
+            'hidden_dim': 192,
+            'gnn_layers': 5,
+            'edge_dim': 26,
+            'global_dim': 17
+        }
+    
+    model = create_model(model_config)
+    
+    # Load model weights if available
+    if 'model_state_dict' in checkpoint:
+        from hive.utils import fix_compiled_state_dict
+        state_dict = fix_compiled_state_dict(checkpoint['model_state_dict'])
+        model.load_state_dict(state_dict)
+    
     model.eval()
     
     # Create config

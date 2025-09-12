@@ -1,0 +1,74 @@
+env:
+  base_ruleset: "hive_base"
+
+# Optimized for M4 Max with smaller, faster model
+mcts:
+  sims: 800  # More sims with faster inference
+  c_puct: 1.5
+  root_dirichlet_alpha: 0.3
+  root_dirichlet_eps: 0.25
+  temp_moves: 20
+  batch_size: 8  # Batch neural network evaluations
+
+model:
+  hidden_dim: 128  # Reduced from 192 for speed
+  gnn_layers: 3    # Reduced from 5 for speed
+  node_dim: 16     # Reduced features
+  edge_dim: 20     # Reduced edge features
+  global_dim: 12   # Reduced global features
+  dropout: 0.05    # Less dropout for faster inference
+
+train:
+  batch_size: 256  # Larger batch for M4 Max memory
+  weight_decay: 1e-4
+  lr: 5e-4        # Slightly higher LR with larger batch
+  ema: true
+  buffer_size: 500000  # Larger buffer with unified memory
+  max_steps: 100000
+  eval_interval: 1000
+  save_interval: 5000
+  ckpt_dir: "checkpoints"
+  
+  # Loss weights
+  value_loss_weight: 1.0
+  policy_loss_weight: 1.0
+  regularization_weight: 1e-4
+  
+  # M4 Max optimizations
+  num_workers: 4  # Fewer workers for data loading on MPS
+  pin_memory: false  # Not supported on MPS (unified memory)
+  use_amp: true  # Automatic mixed precision
+
+selfplay:
+  games: 200
+  per_move_time_ms: null
+  resign_threshold: -0.9
+  resign_moves: 5
+  max_moves: 200
+  output_dir: "selfplay_data"
+  save_format: "msgpack"  # Faster than JSON
+  
+  # Parallel generation
+  num_workers: 8  # Utilize all performance cores
+  games_per_worker: 25
+
+logging:
+  tensorboard: true
+  log_interval: 100
+  
+# Data augmentation
+augmentation:
+  enabled: true
+  aug_prob: 0.5  # Less augmentation for speed
+  
+# Evaluation 
+evaluation:
+  games: 200
+  sims: 800
+  
+# Performance settings
+performance:
+  device: "mps"  # Metal Performance Shaders
+  compile_model: true  # PyTorch 2.0 compilation
+  use_jit: true  # TorchScript JIT
+  cache_size: 10000  # Position cache size

@@ -1,0 +1,4 @@
+# file: /Users/ed/Projects/HiveMind/hive/types.py
+# hypothesis_version: 6.138.3
+
+['A', 'B', 'G', 'GameState', 'Q', 'Reserves', 'S', 'W']

@@ -1,0 +1,4 @@
+# file: /Users/ed/Projects/HiveMind/hive/utils.py
+# hypothesis_version: 6.138.3
+
+[0.0, 1000000000.0, 'CPU', 'CUDA', 'Operation', 'backend', 'benchmark', 'compile', 'cpu', 'cpu_count', 'cuda', 'cuda_available', 'current_gb', 'device', 'gpu_memory', 'gpu_name', 'high', 'mps', 'mps_available', 'num_workers', 'optimization', 'peak_gb', 'persistent_workers', 'pin_memory', 'prefetch_factor', 'reduce-overhead']

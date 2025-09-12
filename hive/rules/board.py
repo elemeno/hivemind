@@ -1,7 +1,7 @@
 """Board utilities and axial hex math."""
 
 from typing import List, Set, Optional, Tuple, Dict
-from hive.types import Hex, Board, Stack, Bug, Color
+from hive.types import Hex, Board, Stack, Bug, Color, Piece
 
 # Axial directions: E, NE, NW, W, SW, SE
 DIRECTIONS = [
@@ -108,12 +108,16 @@ def shoulder_hexes(src: Hex, dst: Hex) -> Tuple[Hex, Hex]:
 
     The shoulders are the two hexes adjacent to both src and dst.
     """
+    # First check if dst is actually a neighbor of src
+    if dst not in neighbors(src):
+        raise ValueError(f"Invalid edge from {src} to {dst}: not neighbors")
+    
     src_neighbors = set(neighbors(src))
     dst_neighbors = set(neighbors(dst))
     shoulders = src_neighbors & dst_neighbors
 
     if len(shoulders) != 2:
-        raise ValueError(f"Invalid edge from {src} to {dst}: not neighbors")
+        raise ValueError(f"Invalid edge from {src} to {dst}: unexpected shoulder count")
 
     return tuple(shoulders)
 
@@ -188,3 +192,47 @@ def apply_move_to_board(board: Board, src: Optional[Hex], dst: Hex, bug: Bug) ->
     new_board[dst].append(bug)
 
     return new_board
+
+
+def find_queen(board: Board, color: Color) -> Optional[Hex]:
+    """Find the position of a player's queen on the board."""
+    for hex, stack in board.items():
+        if stack:
+            top = stack[-1]
+            if top.color == color and top.kind == Piece.QUEEN:
+                return hex
+    return None
+
+
+def is_queen_surrounded(board: Board, color: Color) -> bool:
+    """Check if a player's queen is completely surrounded (win condition for opponent)."""
+    queen_pos = find_queen(board, color)
+    if queen_pos is None:
+        return False  # Queen not placed yet
+    
+    # Check all 6 neighbors
+    for neighbor in neighbors(queen_pos):
+        if not is_occupied(board, neighbor):
+            return False  # Queen has at least one empty neighbor
+    
+    return True  # All 6 neighbors are occupied
+
+
+def check_win_condition(board: Board) -> Optional[Color]:
+    """Check if either player has won by surrounding the opponent's queen.
+    
+    Returns:
+        Color of the winner if there's a win condition, None if game continues.
+        If both queens are surrounded simultaneously, it's a draw (return None).
+    """
+    white_queen_surrounded = is_queen_surrounded(board, Color.WHITE)
+    black_queen_surrounded = is_queen_surrounded(board, Color.BLACK)
+    
+    if white_queen_surrounded and black_queen_surrounded:
+        return None  # Draw - both queens surrounded
+    elif white_queen_surrounded:
+        return Color.BLACK  # Black wins
+    elif black_queen_surrounded:
+        return Color.WHITE  # White wins
+    else:
+        return None  # Game continues

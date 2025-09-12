@@ -1,0 +1,4 @@
+# file: /Users/ed/Projects/HiveMind/hive/nn/heads.py
+# hypothesis_version: 6.138.3
+
+[-1000000000.0, -0.5, 0.1, 128, 192, 256, 384]

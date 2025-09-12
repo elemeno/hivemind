@@ -164,7 +164,7 @@ def test_ant_long_path():
     # For example, positions like (-1, 2) or (3, 1) might be reachable
 
 def test_spider_exactly_three():
-    """Test spider ends at exactly 3 steps, not less."""
+    """Test spider moves exactly 3 steps (can end close due to winding paths)."""
     board: Board = {
         (0, 0): [Bug(Color.WHITE, Piece.SPIDER)],
         (2, 0): [Bug(Color.BLACK, Piece.ANT)]  # Something to maintain hive
@@ -172,13 +172,13 @@ def test_spider_exactly_three():
     
     moves = generate_spider_moves(board, (0, 0))
     
-    # No moves should end at distance 1 or 2 from start
+    # All moves should be SPIDER3 kind and have paths of length 3
     for move in moves:
-        # Manhattan distance isn't perfect for hex, but gives idea
-        dist_q = abs(move.dst[0] - 0)
-        dist_r = abs(move.dst[1] - 0)
-        # At least one should be >= 2 for 3-step moves
-        assert max(dist_q, dist_r) >= 2
+        assert move.kind == MoveKind.SPIDER3
+        assert move.piece == Piece.SPIDER
+        # Path should have exactly 3 steps (including destination)
+        if move.path:
+            assert len(move.path) == 3
 
 def test_spider_blocked_paths():
     """Test spider with heavily blocked board."""

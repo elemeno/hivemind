@@ -1,0 +1,4 @@
+# file: /Users/ed/Projects/HiveMind/hive/nn/model.py
+# hypothesis_version: 6.138.3
+
+[0.1, 192, 256, 384, 'backbone', 'batch', 'edge_dim', 'global_dim', 'gnn_layers', 'hidden_dim', 'mean_max', 'node_dim', 'policy_head', 'value_head']

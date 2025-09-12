@@ -26,7 +26,7 @@ class TrainingConfig:
     pin_memory: bool = True
     
     # Data filtering
-    min_game_length: int = 5
+    min_game_length: int = 1  # Accept short games for initial training
     max_game_length: int = 200
     
     # Augmentation parameters
@@ -222,12 +222,17 @@ def create_dataloader(
     """Create PyTorch DataLoader for training positions."""
     dataset = HiveDataset(positions, config, augment=augment)
     
+    # Disable pin_memory on MPS devices (Apple Silicon)
+    pin_memory = config.pin_memory
+    if torch.backends.mps.is_available():
+        pin_memory = False
+    
     return DataLoader(
         dataset,
         batch_size=config.batch_size,
         shuffle=config.shuffle and split == "train",
         num_workers=config.num_workers,
-        pin_memory=config.pin_memory,
+        pin_memory=pin_memory,
         collate_fn=collate_batch,
         drop_last=split == "train"
     )

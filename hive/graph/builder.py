@@ -68,6 +68,11 @@ def build_graph(state: GameState) -> GraphData:
     # Get board topology
     occupied = get_occupied_hexes(state.board)
     frontier = get_frontier(state.board)
+    
+    # Special case: if board is empty, include origin for first move
+    if not occupied and not frontier:
+        frontier = {(0, 0)}
+    
     all_hexes = occupied | frontier
     
     # Create node index mapping
@@ -93,7 +98,9 @@ def build_graph(state: GameState) -> GraphData:
     
     # Combine all node features
     all_node_features = board_node_features + bench_features
-    node_features_tensor = torch.tensor(all_node_features, dtype=torch.float32)
+    # Convert list of numpy arrays to single numpy array before tensor conversion
+    node_features_array = np.array(all_node_features, dtype=np.float32)
+    node_features_tensor = torch.tensor(node_features_array, dtype=torch.float32)
     
     # Build board adjacency edges
     board_edge_index = _build_board_adjacency(hex_nodes, node_index)

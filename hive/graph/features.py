@@ -131,6 +131,14 @@ def extract_global_features(state: GameState) -> np.ndarray:
     for color in [Color.WHITE, Color.BLACK]:
         for piece in [Piece.QUEEN, Piece.ANT, Piece.SPIDER, Piece.BEETLE, Piece.GRASSHOPPER]:
             count = state.reserves.get(color, piece)
+            
+            # Special case: if queen is marked as placed, reserve count should be 0
+            if piece == Piece.QUEEN:
+                if color == Color.WHITE and state.white_queen_placed:
+                    count = 0
+                elif color == Color.BLACK and state.black_queen_placed:
+                    count = 0
+            
             features[idx] = count / 3.0  # Normalize by max count
             idx += 1
     

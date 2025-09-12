@@ -1,0 +1,4 @@
+# file: /var/folders/vh/20rvsnc526v5x4j0t5pdccqm0000gn/T/torch_geometric.nn.conv.gcn_conv_GCNConv_propagate_p90jytfa.py
+# hypothesis_version: 6.138.3
+
+['dim_size', 'edge_weight', 'index', 'ptr', 'source_to_target', 'x', 'x_j']

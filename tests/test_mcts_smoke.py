@@ -9,8 +9,14 @@ from hive.mcts.mcts import MCTS, MCTSConfig, MCTSNode, run_mcts
 from hive.nn.model import HiveNet, create_model
 from hive.rules.movegen import generate_moves
 
+# Disable torch.compile for stable testing
+torch._dynamo.config.suppress_errors = True
+# Replace torch.compile with identity function for tests
+original_compile = torch.compile
+torch.compile = lambda x, **kwargs: x
+
 def create_test_model():
-    """Create a small test model."""
+    """Create a small test model for testing (CPU only, no optimizations)."""
     config = {
         'node_dim': 24,
         'hidden_dim': 64,  # Smaller for testing
@@ -18,7 +24,11 @@ def create_test_model():
         'edge_dim': 26,
         'global_dim': 17
     }
-    return create_model(config)
+    model = create_model(config)
+    # Ensure model stays on CPU for testing
+    model = model.cpu()
+    model.eval()
+    return model
 
 def test_mcts_node_creation():
     """Test basic MCTS node creation and properties."""
@@ -142,7 +152,7 @@ def test_mcts_smoke():
     config = MCTSConfig(sims=10, add_noise=False)  # Small number for testing
     
     state = GameState.initial()
-    mcts = MCTS(model, config)
+    mcts = MCTS(model, config, optimize=False)  # Disable optimizations for testing
     
     # Should not crash
     root = mcts.search(state)

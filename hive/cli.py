@@ -1,4 +1,5 @@
 """Command-line interface for Hive AI."""
+import sys
 import typer
 from typing import Optional, List
 from pathlib import Path
@@ -12,24 +13,47 @@ def selfplay(
     model: str = typer.Option("checkpoints/best.pt", help="Path to model checkpoint"),
     output_dir: str = typer.Option("selfplay_data", help="Output directory for games"),
     workers: int = typer.Option(1, help="Number of parallel workers"),
+    fast: bool = typer.Option(False, help="Use fast parallel generation for M4 Max"),
+    disable_resignation: bool = typer.Option(False, help="Disable resignation for bootstrap training"),
 ):
     """Generate self-play training data."""
     typer.echo(f"Generating {games} self-play games...")
     
-    from hive.train.selfplay import run_selfplay
-    
-    try:
-        games_generated = run_selfplay(
-            model_path=model,
-            output_dir=output_dir,
-            games=games,
-            mcts_sims=sims,
-            num_workers=workers
-        )
-        typer.echo(f"Successfully generated {len(games_generated)} games!")
-    except Exception as e:
-        typer.echo(f"Error: {e}", err=True)
-        raise typer.Exit(1)
+    if fast and workers > 1:
+        # Use optimized parallel generation
+        typer.echo(f"Using fast parallel generation with {workers} workers...")
+        from hive.train.parallel_selfplay import run_parallel_selfplay
+        
+        try:
+            games_generated = run_parallel_selfplay(
+                model_path=model,
+                output_dir=output_dir,
+                games=games,
+                workers=workers,
+                mcts_sims=sims,
+                disable_resignation=disable_resignation
+            )
+            typer.echo(f"Successfully generated {len(games_generated)} games!")
+        except Exception as e:
+            typer.echo(f"Error: {e}", err=True)
+            raise typer.Exit(1)
+    else:
+        # Use standard generation
+        from hive.train.selfplay import run_selfplay
+        
+        try:
+            games_generated = run_selfplay(
+                model_path=model,
+                output_dir=output_dir,
+                games=games,
+                mcts_sims=sims,
+                num_workers=workers,
+                disable_resignation=disable_resignation
+            )
+            typer.echo(f"Successfully generated {len(games_generated)} games!")
+        except Exception as e:
+            typer.echo(f"Error: {e}", err=True)
+            raise typer.Exit(1)
 
 @app.command()
 def train(
@@ -87,6 +111,10 @@ def doctor():
     
     import subprocess
     import time
+    from hive.utils import configure_for_device, get_optimal_dataloader_config
+    
+    # Configure device optimally
+    configure_for_device()
     
     # Run unit tests
     typer.echo("\n=== Running Unit Tests ===")
@@ -159,17 +187,42 @@ def doctor():
     typer.echo("\n=== System Info ===")
     import torch
     typer.echo(f"PyTorch version: {torch.__version__}")
+    typer.echo(f"MPS available: {torch.backends.mps.is_available()}")
     typer.echo(f"CUDA available: {torch.cuda.is_available()}")
     if torch.cuda.is_available():
         typer.echo(f"CUDA devices: {torch.cuda.device_count()}")
     
-    typer.echo("\n🏥 Diagnostic complete!")
+    # Show optimal configuration
+    typer.echo("\n=== Optimal Configuration ===")
+    optimal_config = get_optimal_dataloader_config()
+    for key, value in optimal_config.items():
+        typer.echo(f"  {key}: {value}")
+    
+    typer.echo("\n✅ Device configured optimally!")
+    typer.echo("🏥 Diagnostic complete!")
+
+@app.command()
+def benchmark():
+    """Run performance benchmarks optimized for M4 Max."""
+    typer.echo("Running performance benchmarks...")
+    
+    import subprocess
+    result = subprocess.run([sys.executable, "scripts/benchmark.py"], capture_output=True, text=True)
+    typer.echo(result.stdout)
+    if result.stderr:
+        typer.echo(result.stderr, err=True)
 
 @app.command()
 def version():
     """Show version information."""
     typer.echo("HiveMind v0.1.0")
     typer.echo("AlphaZero-style Hive AI with graph neural networks")
+    
+    from hive.utils import get_device_info
+    info = get_device_info()
+    typer.echo(f"Device: {info['device']}")
+    if 'backend' in info:
+        typer.echo(f"Backend: {info['backend']}")
 
 if __name__ == "__main__":
     app()

@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "AlphaZero-style Hive AI with graph representation and MCTS"
 authors = ["HiveMind Team"]
 readme = "README.md"
+packages = [{include = "hive"}]
 
 [tool.poetry.dependencies]
 python = "^3.11"
@@ -15,7 +16,7 @@ pytest = "^8.4.1"
 hypothesis = "^6.88.0"
 tensorboard = "^2.15.0"
 pyyaml = "^6.0.1"
-numpy = "^2.3.2"
+numpy = "^1.26.0"
 msgpack = "^1.0.7"
 pyarrow = "^21.0.0"
 matplotlib = "^3.8.0"

@@ -158,10 +158,19 @@ def test_freedom_to_move_examples():
         (1, 0): [Bug(Color.WHITE, Piece.SPIDER)]  # Right neighbor
     }
     
-    # Queen at (0,0) cannot slide to (0,1) because both shoulders occupied
-    assert is_gate_blocked(board, (0, 0), (0, 1))
-    assert is_gate_blocked(board, (0, 0), (0, -1))
+    # Queen at (0,0) CAN slide to (0,1) and (0,-1) because only one shoulder occupied each time
+    assert not is_gate_blocked(board, (0, 0), (0, 1))  # Shoulders: (1,0) occupied, (-1,1) empty
+    assert not is_gate_blocked(board, (0, 0), (0, -1))  # Shoulders: (-1,0) occupied, (1,-1) empty
     
-    # But can slide to (-1,1) or (1,-1) as only one shoulder occupied
+    # Can also slide to (-1,1) or (1,-1) as only one shoulder occupied
     assert not is_gate_blocked(board, (0, 0), (-1, 1))
     assert not is_gate_blocked(board, (0, 0), (1, -1))
+    
+    # Test a scenario where BOTH shoulders are occupied (blocked)
+    blocked_board: Board = {
+        (0, 0): [Bug(Color.WHITE, Piece.QUEEN)],
+        (1, 0): [Bug(Color.BLACK, Piece.ANT)],     # One shoulder for (0,0)->(0,1)
+        (-1, 1): [Bug(Color.WHITE, Piece.SPIDER)]   # Other shoulder for (0,0)->(0,1)
+    }
+    # Now both shoulders of edge (0,0)->(0,1) are occupied, so move is blocked
+    assert is_gate_blocked(blocked_board, (0, 0), (0, 1))

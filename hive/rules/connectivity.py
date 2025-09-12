@@ -95,7 +95,13 @@ def can_slide_maintain_hive(board: Board, src: Hex, dst: Hex) -> bool:
     if would_break_hive(board, src):
         return False
     
-    # For a valid slide, the destination must be adjacent to at least
+    # If the piece is on top of a stack (not at ground level),
+    # it doesn't need to maintain contact since the piece underneath does
+    from hive.rules.board import stack_height
+    if stack_height(board, src) > 1:
+        return True
+    
+    # For ground-level pieces, the destination must be adjacent to at least
     # one occupied hex (other than src) to maintain hive contact
     for neighbor in neighbors(dst):
         if neighbor != src and is_occupied(board, neighbor):

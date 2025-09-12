@@ -138,9 +138,11 @@ def test_can_slide_maintain_hive():
         (2, 0): [Bug(Color.WHITE, Piece.SPIDER)]
     }
     
-    # End piece can slide to adjacent position
-    assert can_slide_maintain_hive(board, (0, 0), (0, 1))
-    assert can_slide_maintain_hive(board, (2, 0), (2, 1))
+    # End piece can slide to positions that maintain hive contact
+    assert can_slide_maintain_hive(board, (0, 0), (0, 1))      # Adjacent to Ant at (1,0)
+    assert can_slide_maintain_hive(board, (2, 0), (2, -1))     # Adjacent to Ant at (1,0)
+    # But cannot slide to positions not adjacent to hive
+    assert not can_slide_maintain_hive(board, (2, 0), (2, 1))  # Not adjacent to any piece
     
     # Bridge piece cannot move (would break hive)
     assert not can_slide_maintain_hive(board, (1, 0), (1, 1))

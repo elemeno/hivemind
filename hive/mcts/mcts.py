@@ -167,12 +167,24 @@ class MCTSNode:
 class MCTS:
     """Monte Carlo Tree Search implementation."""
     
-    def __init__(self, model: HiveNet, config: MCTSConfig):
-        self.model = model
+    def __init__(self, model: HiveNet, config: MCTSConfig, optimize: bool = True):
+        from hive.utils import get_device, optimize_for_device
+        
+        # Set up device and optimize model
+        self.device = get_device()
+        if optimize:
+            self.model = optimize_for_device(model, self.device)
+        else:
+            # For testing: keep model as-is
+            self.model = model
         self.config = config
         
         # State cache for neural network evaluations
         self.eval_cache: Dict[int, Tuple[torch.Tensor, float]] = {}
+        
+        # Batch evaluation buffer for efficiency
+        self.eval_buffer = []
+        self.batch_size = 8  # Evaluate multiple positions at once
     
     def search(self, root_state: GameState) -> MCTSNode:
         """Run MCTS from root state."""
@@ -250,13 +262,29 @@ class MCTS:
         # Build graph representation
         graph_data = build_graph(state)
         
+        # Move graph data to model device for compiled models
+        device = next(self.model.parameters()).device
+        board_data = graph_data.board_data.to(device)
+        global_features = graph_data.global_features.to(device)
+        
+        # Move candidate edges to device
+        candidate_edges = []
+        if graph_data.candidate_edges:
+            for edge in graph_data.candidate_edges:
+                candidate_edges.append(type(edge)(
+                    edge.src_idx,
+                    edge.dst_idx, 
+                    edge.edge_attr.to(device),
+                    edge.move
+                ))
+        
         # Neural network forward pass
         with torch.no_grad():
             self.model.eval()
             values, policy_logits = self.model(
-                graph_data.board_data,
-                graph_data.global_features.unsqueeze(0),
-                graph_data.candidate_edges
+                board_data,
+                global_features.unsqueeze(0),
+                candidate_edges
             )
             
             value = values.squeeze().item()
@@ -334,7 +362,7 @@ def apply_move(state: GameState, move: Move) -> GameState:
             move.dst,
             Bug(state.to_move, move.piece)
         ),
-        reserves=state.reserves,  # TODO: Update reserves for placements
+        reserves=state.reserves.copy(),  # Copy reserves to avoid mutation
         to_move=Color.BLACK if state.to_move == Color.WHITE else Color.WHITE,
         white_queen_placed=state.white_queen_placed,
         black_queen_placed=state.black_queen_placed,

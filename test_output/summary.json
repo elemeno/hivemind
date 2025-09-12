@@ -1,0 +1,26 @@
+{
+  "games": 5,
+  "total_positions": 5,
+  "avg_game_length": 1.0,
+  "duration_seconds": 2.5238027572631836,
+  "positions_per_second": 1.9811373870682387,
+  "outcomes": {
+    "white_wins": 0,
+    "black_wins": 0,
+    "draws": 5
+  },
+  "resignations": 0,
+  "config": {
+    "games": 5,
+    "max_moves": 200,
+    "mcts_sims": 50,
+    "temp_moves": 20,
+    "resign_threshold": -0.95,
+    "resign_moves": 10,
+    "output_dir": "test_output",
+    "save_format": "json",
+    "disable_resignation": true,
+    "num_workers": 1,
+    "model_path": "checkpoints/best.pt"
+  }
+}

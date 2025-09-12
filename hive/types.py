@@ -67,6 +67,10 @@ class Reserves:
         key = (color, piece)
         if self.counts.get(key, 0) > 0:
             self.counts[key] -= 1
+    
+    def copy(self) -> "Reserves":
+        """Create a copy of the reserves."""
+        return Reserves(self.counts.copy())
 
 
 @dataclass

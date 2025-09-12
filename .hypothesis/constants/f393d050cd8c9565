@@ -1,0 +1,4 @@
+# file: /Users/ed/Projects/HiveMind/hive/graph/features.py
+# hypothesis_version: 6.138.3
+
+[0.0, 1.0, 3.0, 'B', 'E', 'NA', 'NE', 'NW', 'SE', 'SW', 'W', 'bench_flag', 'black_queen_placed', 'board', 'climb_flag', 'dist_4+', 'edge', 'global', 'height_3+', 'is_frontier', 'neighbors_6+', 'owner_black', 'owner_white', 'path_len_3+', 'ply_early', 'ply_late', 'ply_mid', 'to_move_black', 'to_move_white', 'white_queen_placed']
